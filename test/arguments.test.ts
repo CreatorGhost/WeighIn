@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { xdr, nativeToScVal } from "@stellar/stellar-sdk";
+import {
+  Address,
+  Keypair,
+  StrKey,
+  xdr,
+  nativeToScVal,
+} from "@stellar/stellar-sdk";
 import { toScVal } from "../src/measurement";
 
 /** Encode and decode through XDR so the assertion checks the wire content. */
@@ -206,5 +212,73 @@ describe("toScVal I128 argument conversion", () => {
         value: "170141183460469231731687303715884105728",
       }),
     ).toThrow(/out of bounds/);
+  });
+});
+
+describe("toScVal Address argument conversion", () => {
+  // Fixed key material keeps the expected strkeys deterministic.
+  const accountId = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 1)).publicKey();
+  const contractId = StrKey.encodeContract(Buffer.alloc(32, 7));
+
+  /** Encode and decode through XDR so the assertion checks the wire content. */
+  function roundTripAddress(value: string): xdr.ScAddress {
+    const scVal = toScVal({ type: "Address", value });
+    expect(scVal.switch().name).toBe("scvAddress");
+    return xdr.ScVal.fromXDR(scVal.toXDR()).address();
+  }
+
+  it("converts an account address (G...) to an account ScAddress", () => {
+    expect(accountId.startsWith("G")).toBe(true);
+    const scAddress = roundTripAddress(accountId);
+    expect(scAddress.switch().name).toBe("scAddressTypeAccount");
+    expect(Address.fromScAddress(scAddress).toString()).toBe(accountId);
+  });
+
+  it("converts a contract address (C...) to a contract ScAddress", () => {
+    expect(contractId.startsWith("C")).toBe(true);
+    const scAddress = roundTripAddress(contractId);
+    expect(scAddress.switch().name).toBe("scAddressTypeContract");
+    expect(Address.fromScAddress(scAddress).toString()).toBe(contractId);
+  });
+
+  it.each([
+    ["an account", accountId],
+    ["a contract", contractId],
+  ])("matches the Soroban SDK encoding for %s address", (_label, value) => {
+    expect(toScVal({ type: "Address", value }).toXDR("base64")).toBe(
+      Address.fromString(value).toScVal().toXDR("base64"),
+    );
+  });
+
+  it("accepts the lowercase type name", () => {
+    expect(
+      toScVal({ type: "address", value: contractId }).toXDR("base64"),
+    ).toBe(toScVal({ type: "Address", value: contractId }).toXDR("base64"));
+  });
+
+  it.each([
+    ["an empty string", ""],
+    ["random text", "not-an-address"],
+    [
+      "a bad checksum",
+      accountId.slice(0, -1) + (accountId.endsWith("A") ? "B" : "A"),
+    ],
+    ["a truncated account address", accountId.slice(0, -4)],
+    ["a secret seed", Keypair.fromRawEd25519Seed(Buffer.alloc(32, 1)).secret()],
+    ["a lowercase account address", accountId.toLowerCase()],
+  ])("rejects %s with a descriptive error", (_label, value) => {
+    expect(() => toScVal({ type: "Address", value })).toThrow(
+      /^Invalid value for address: .+/,
+    );
+  });
+
+  it.each([
+    ["a number", 123],
+    ["null", null],
+    ["an object", { value: contractId }],
+  ])("rejects %s as a non-string value", (_label, value) => {
+    expect(() =>
+      toScVal({ type: "Address", value } as Parameters<typeof toScVal>[0]),
+    ).toThrow("Invalid value for address: must be string");
   });
 });
