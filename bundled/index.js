@@ -71185,13 +71185,22 @@ function toScVal(arg) {
     case "bytes": {
       if (typeof val !== "string")
         throw new Error("Invalid value for bytes: must be valid hex");
-      if (!/^[0-9a-fA-F]*$/.test(val))
+      if (val.startsWith("base64:")) {
+        const encoded2 = val.slice("base64:".length);
+        if (encoded2.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded2))
+          throw new Error(
+            "Invalid value for bytes: base64: prefix must be followed by valid padded base64"
+          );
+        return types.ScVal.scvBytes(Buffer.from(encoded2, "base64"));
+      }
+      const hex3 = /^0[xX]/.test(val) ? val.slice(2) : val;
+      if (!/^[0-9a-fA-F]*$/.test(hex3))
         throw new Error("Invalid value for bytes: must be valid hex");
-      if (val.length % 2 !== 0)
+      if (hex3.length % 2 !== 0)
         throw new Error(
           "Invalid value for bytes: hex string must have even length"
         );
-      return types.ScVal.scvBytes(Buffer.from(val, "hex"));
+      return types.ScVal.scvBytes(Buffer.from(hex3, "hex"));
     }
     case "vec": {
       if (!Array.isArray(val))

@@ -17,7 +17,7 @@
     },
     {
       "path": "bundled/index.js",
-      "sha256": "cf6c2af54cbcb2f2e96769c4026b437b5fae3e8cd2fb9ac610e1c301ff9100df"
+      "sha256": "81c8a2c28d2b25091a1e2d059be40ef1904a07b92e6cea6ade8826d5f6c967e7"
     },
     {
       "path": "native/simulation/Cargo.lock",
@@ -121,7 +121,7 @@
     },
     {
       "path": "src/measurement.ts",
-      "sha256": "6724214e1d8c4e84ee4ecc5dfc2122ab2ac8402117f3ca25e56a1d22647b1bcf"
+      "sha256": "6afb57e4201667b34e68776dd42fc57c3d001d3881d54114d7640e62fd78249f"
     },
     {
       "path": "src/network.ts",

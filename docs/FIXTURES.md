@@ -60,7 +60,7 @@ cannot change them.
 | `u128` | Decimal integer string from `0` through `340282366920938463463374607431768211455`. |
 | `i128` | Decimal integer string from `-170141183460469231731687303715884105728` through `170141183460469231731687303715884105727`. |
 | `address` | A valid Stellar account or contract address string. |
-| `bytes` | Even-length hexadecimal string; for example, `"00a1ff"`. |
+| `bytes` | Even-length hexadecimal string with an optional `0x` prefix, for example `"00a1ff"` or `"0x00a1ff"`; or padded base64 after a `base64:` prefix, for example `"base64:AKH/"`. |
 | `vec` | Array of typed argument objects, each with its own `type` and `value`. |
 | `map` | Array of `{ "key": typedArgument, "value": typedArgument }` entries. Encoded keys must be unique. |
 

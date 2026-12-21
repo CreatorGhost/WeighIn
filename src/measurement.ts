@@ -330,13 +330,26 @@ export function toScVal(arg: InvocationArg): xdr.ScVal {
     case "bytes": {
       if (typeof val !== "string")
         throw new Error("Invalid value for bytes: must be valid hex");
-      if (!/^[0-9a-fA-F]*$/.test(val))
+      // Base64 needs an explicit prefix: a string such as "abcd" is valid in
+      // both encodings, so unprefixed input always stays hex.
+      if (val.startsWith("base64:")) {
+        const encoded = val.slice("base64:".length);
+        if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded))
+          throw new Error(
+            "Invalid value for bytes: base64: prefix must be followed by valid padded base64",
+          );
+        return xdr.ScVal.scvBytes(Buffer.from(encoded, "base64"));
+      }
+      // Buffer.from(hex) silently stops at the first bad character, so the
+      // whole string is checked first.
+      const hex = /^0[xX]/.test(val) ? val.slice(2) : val;
+      if (!/^[0-9a-fA-F]*$/.test(hex))
         throw new Error("Invalid value for bytes: must be valid hex");
-      if (val.length % 2 !== 0)
+      if (hex.length % 2 !== 0)
         throw new Error(
           "Invalid value for bytes: hex string must have even length",
         );
-      return xdr.ScVal.scvBytes(Buffer.from(val, "hex"));
+      return xdr.ScVal.scvBytes(Buffer.from(hex, "hex"));
     }
     case "vec": {
       if (!Array.isArray(val))

@@ -208,3 +208,101 @@ describe("toScVal I128 argument conversion", () => {
     ).toThrow(/out of bounds/);
   });
 });
+
+describe("toScVal Bytes argument conversion", () => {
+  const bytesOf = (scVal: xdr.ScVal): Buffer => {
+    const decoded = xdr.ScVal.fromXDR(scVal.toXDR());
+    expect(decoded.switch().name).toBe("scvBytes");
+    return Buffer.from(decoded.bytes());
+  };
+
+  it("converts a bare hex string to scvBytes", () => {
+    const bytes = bytesOf(toScVal({ type: "Bytes", value: "1234abcd" }));
+    expect(bytes.equals(Buffer.from([0x12, 0x34, 0xab, 0xcd]))).toBe(true);
+  });
+
+  it("treats a 0x or 0X prefix the same as bare hex", () => {
+    const bare = toScVal({ type: "bytes", value: "1234abcd" }).toXDR("base64");
+    expect(
+      toScVal({ type: "bytes", value: "0x1234abcd" }).toXDR("base64"),
+    ).toBe(bare);
+    expect(
+      toScVal({ type: "bytes", value: "0X1234ABCD" }).toXDR("base64"),
+    ).toBe(bare);
+  });
+
+  it("accepts upper and lower case hex digits", () => {
+    expect(toScVal({ type: "bytes", value: "00A1FF" }).toXDR("base64")).toBe(
+      toScVal({ type: "bytes", value: "00a1ff" }).toXDR("base64"),
+    );
+  });
+
+  it("matches nativeToScVal for the same buffer", () => {
+    expect(toScVal({ type: "bytes", value: "00a1ff" }).toXDR("base64")).toBe(
+      nativeToScVal(Buffer.from([0x00, 0xa1, 0xff])).toXDR("base64"),
+    );
+  });
+
+  it("converts empty input to empty bytes", () => {
+    expect(bytesOf(toScVal({ type: "bytes", value: "" })).length).toBe(0);
+    expect(bytesOf(toScVal({ type: "bytes", value: "0x" })).length).toBe(0);
+    expect(bytesOf(toScVal({ type: "bytes", value: "base64:" })).length).toBe(
+      0,
+    );
+  });
+
+  it("converts base64 after a base64: prefix", () => {
+    const bytes = bytesOf(toScVal({ type: "bytes", value: "base64:EjSrzQ==" }));
+    expect(bytes.equals(Buffer.from("1234abcd", "hex"))).toBe(true);
+    expect(
+      toScVal({ type: "bytes", value: "base64:AKH/" }).toXDR("base64"),
+    ).toBe(toScVal({ type: "bytes", value: "00a1ff" }).toXDR("base64"));
+  });
+
+  it("keeps unprefixed strings that are also valid base64 as hex", () => {
+    const bytes = bytesOf(toScVal({ type: "bytes", value: "abcd" }));
+    expect(bytes.equals(Buffer.from([0xab, 0xcd]))).toBe(true);
+  });
+
+  it.each([
+    ["a non-hex character", "12zz"],
+    ["a bad character after valid hex", "1234abcg"],
+    ["a non-hex character after 0x", "0x12zz"],
+    ["whitespace", "12 34"],
+    ["a doubled prefix", "0x0x12"],
+    ["unprefixed base64", "EjSrzQ=="],
+  ])("rejects %s with a clear hex error", (_label, value) => {
+    expect(() => toScVal({ type: "bytes", value })).toThrow(
+      "Invalid value for bytes: must be valid hex",
+    );
+  });
+
+  it("rejects odd-length hex, with or without 0x", () => {
+    for (const value of ["123", "0x123"]) {
+      expect(() => toScVal({ type: "bytes", value })).toThrow(
+        "Invalid value for bytes: hex string must have even length",
+      );
+    }
+  });
+
+  it.each([
+    ["unpadded", "base64:EjSrzQ"],
+    ["an invalid character", "base64:EjS*zQ=="],
+    ["padding in the middle", "base64:Ej=rzQ=="],
+    ["base64url characters", "base64:-_-_"],
+  ])("rejects %s base64", (_label, value) => {
+    expect(() => toScVal({ type: "bytes", value })).toThrow(
+      /Invalid value for bytes: base64: prefix must be followed by valid padded base64/,
+    );
+  });
+
+  it.each([
+    ["a number", 1234],
+    ["null", null],
+    ["an array", [0x12, 0x34]],
+  ])("rejects %s value", (_label, value) => {
+    expect(() => toScVal({ type: "bytes", value: value as any })).toThrow(
+      "Invalid value for bytes: must be valid hex",
+    );
+  });
+});
